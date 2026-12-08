@@ -48,12 +48,6 @@ def rrf(rankings: list[list[int]], k: int = 60) -> list[int]:
             scores[idx] = scores.get(idx, 0) + 1 / (k + rank)
     return sorted(scores, key=scores.get, reverse=True)
 
-def is_current(chunk: Chunk) -> bool:
-    """TODO (step 4): False for chunks from documents that were replaced by a newer version.
-
-    Look at the metadata of the documents in data/ and decide which field tells you that.
-    """
-    raise NotImplementedError("step 4: write is_current")
 
 def is_current(chunk: Chunk) -> bool:
     return chunk.meta.get("status") != "superseded"
@@ -68,3 +62,14 @@ def search(index: Index, query: str, mode: str = "vector", top_k: int = 5,
     if current_only:
         ranked = [i for i in ranked if is_current(index.chunks[i])]
     return [index.chunks[i] for i in ranked[:top_k]]
+
+def multi_search(index: Index, queries: list[str], mode: str = "hybrid",
+                 top_k: int = 4, current_only: bool = False) -> list[Chunk]:
+    results = [search(index, q, mode, top_k, current_only) for q in queries]
+    merged, seen = [], set()
+    for rank in range(top_k):              # מקום 0, אחר כך 1, ...
+        for found in results:              # מכל תת־שאלה
+            if rank < len(found) and found[rank].id not in seen:
+                merged.append(found[rank])
+                seen.add(found[rank].id)
+    return merged[:top_k]
